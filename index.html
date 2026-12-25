@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- BLUE PHONE EDIT: Cold Soup, spin build up, second sword, doorman rules, sunset town, quiet hands challenge, each hand draws by itself, origami, geisha, soft music, runes, blossom endings -->
+<!-- BLUE PHONE EDIT: Cold Soup, spin build up, second sword, doorman rules, sunset town, quiet hands challenge, each hand draws by itself, origami, geisha, soft music, runes, blossom endings, tutorial -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -45,6 +45,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 #end p{font-size:18px;line-height:1.45;margin:0 auto 10px;max-width:24em}
 #end button{position:absolute;left:50%;transform:translateX(-50%);width:min(280px,80%);height:54px;border:0;font-weight:bold;font-size:18px}
 #next{bottom:92px;background:var(--blue);color:#fff}#again{bottom:26px;background:#dfe8fc}
+#coach{position:absolute;left:12px;right:12px;top:114px;margin:auto;max-width:430px;padding:12px 16px 13px;background:rgba(251,245,230,.94);border-left:5px solid var(--blue);z-index:3;pointer-events:none;display:none;text-align:center}
+#coach.on{display:block}
+#ct{font-size:19px;line-height:1.32;font-weight:bold;min-height:2.64em;display:flex;align-items:center;justify-content:center}
+#cp{display:flex;gap:6px;justify-content:center;margin-top:9px}
+#cp i{width:11px;height:11px;background:#d3def7;transform:rotate(45deg)}#cp i.on{background:var(--blue)}#cp i.now{background:#f39a79}
+#skip{position:absolute;right:12px;top:62px;width:74px;height:44px;border:0;background:#dfe8fc;font-weight:bold;z-index:3;display:none}
+#skip.on{display:block}
 button:focus-visible,summary:focus-visible{outline:3px solid #e2603c;outline-offset:2px}
 </style>
 </head>
@@ -54,6 +61,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid #e2603c;outline-off
 <button id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i><i></i></button>
 <div id="meter"><div id="mname"><span id="ml"></span><span id="mk"></span></div><div id="mbar"><div id="mfill"></div></div></div>
 <div id="say" role="status"></div>
+<div id="coach" role="status"><div id="ct"></div><div id="cp"></div></div>
+<button id="skip">Skip</button>
 <div id="title" class="card on"></div>
 <div id="end" class="card"><div class="in"><h2 id="eh"></h2><p id="ep"></p><p id="es"></p></div><button id="next">Next errand</button><button id="again">Do it again</button></div>
 <nav id="menu" aria-label="Menu">
@@ -62,6 +71,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #e2603c;outline-off
 <details><summary>Challenge</summary><button id="qt"></button></details>
 <details><summary>Sound</summary><button id="snd"></button></details>
 <details><summary>How to play</summary>
+<p>The first button under Errands is a tutorial that walks you through every move.</p>
 <p>Put a thumb in the lower left and drag to walk.</p>
 <p>Slash anywhere else. A fast slash grows a long sword. A slow one stays short.</p>
 <p>Swing in circles the same way without stopping. Each full turn makes the sword longer and faster. Let go and it carries on by itself.</p>
@@ -107,7 +117,7 @@ chain:{n:'Kite string',d:'Follows the curve you draw.',min:44,max:290,w:12,dmg:1
 twin:{n:'Kitchen scissors',d:'A second cut follows the first.',min:42,max:195,w:9,dmg:1,decay:3.6,plant:.6,kb:60}};
 let save={e:0,done:0,w:'katana',own:['katana'],snd:true,best:0,two:true,quiet:false,least:{}};
 try{Object.assign(save,JSON.parse(localStorage.getItem('coldsoup')||'{}'))}catch(e){}
-const store=()=>{try{localStorage.setItem('coldsoup',JSON.stringify(save))}catch(e){}};
+let tut=null;const store=()=>{try{localStorage.setItem('coldsoup',JSON.stringify(tut?{...save,...tut.keep}:save))}catch(e){}};
 
 /* ---------- folded paper shapes: every shape is the same count of triangles, so any can become any ---------- */
 const NT=14;
@@ -161,21 +171,22 @@ addEventListener('resize',size);
 const sx=x=>(x-cam.x)*S+W/2,sy=(y,z=0)=>((y-cam.y)*K-z+cam.z)*S+H*.54;
 let hill=[0,0,0];const ht=(x,y)=>24*Math.sin(x*.0072+hill[0])*Math.cos(y*.0061+hill[1])+15*Math.sin((x*.8+y)*.0104+hill[2]);
 const gx=x=>(x-W/2)/S+cam.x,gy=y=>((y-H*.54)/S+18)/K+cam.y;
-function say(t,d=2.6){$('say').textContent=t;$('say').style.opacity=1;sayT=d}
+function say(t,d=2.6){if(tut)return;$('say').textContent=t;$('say').style.opacity=1;sayT=d}
 
 /* ---------- build a town ---------- */
 function roadAt(d){for(let i=1;i<road.length;i++){const a=road[i-1],b=road[i],l=Math.hypot(b.x-a.x,b.y-a.y);if(d<=l||i===road.length-1){const t=clamp(d/l);return{x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),nx:-(b.y-a.y)/l,ny:(b.x-a.x)/l}}d-=l}}
 const memo=new Map();function roadDist(x,y){let m=1e9;for(let i=1;i<road.length;i++){const a=road[i-1],b=road[i],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy));m=Math.min(m,Math.hypot(x-a.x-dx*t,y-a.y-dy*t))}return m}
-function start(i){
+function start(i,lesson){
+ if(!lesson)leaveTut();
  lvl=i;E=ERR[i%ERR.length];foes=[];props=[];houses=[];benches=[];halves=[];bits=[];arrows=[];scars=[];road=[{x:0,y:0}];
  deco=[];stones=[];streams=[];ponds=[];glows=[];pals={};hill=[rnd(TAU),rnd(TAU),rnd(TAU)];
  /* a winding lane: rough corners first, then one smooth curve through them */
- let dir=-Math.PI/2+rnd(-.4,.4);const legs=15+Math.min(6,Math.floor(i/3)),pt=[{x:0,y:0}];
+ let dir=-Math.PI/2+rnd(-.4,.4);const legs=lesson?6:15+Math.min(6,Math.floor(i/3)),pt=[{x:0,y:0}];
  for(let k=0;k<legs;k++){const a=pt[k],l=rnd(235,330);dir=clamp(dir+rnd(.55,1.25)*(k%2?1:-1),-Math.PI*.97,-.03*Math.PI);pt.push({x:a.x+Math.cos(dir)*l,y:a.y+Math.sin(dir)*l})}
  for(let k=0;k<legs;k++){const a=pt[k-1]||pt[k],b=pt[k],c=pt[k+1],d=pt[k+2]||c;for(let n=k?1:0;n<=8;n++){const t=n/8,f=(a,b,c,d)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t),q={x:f(a.x,b.x,c.x,d.x),y:f(a.y,b.y,c.y,d.y)};if(k||n)road.push(q)}}
  let tot=0;for(let k=1;k<road.length;k++)tot+=Math.hypot(road[k].x-road[k-1].x,road[k].y-road[k-1].y);roadLen=tot;
  const e=road[road.length-1];goal={x:e.x,y:e.y,open:false};
- for(const f of[.28,.63]){const r=roadAt(tot*f+rnd(-60,60));streams.push({x:r.x,y:r.y,nx:r.nx,ny:r.ny,w:rnd(40,52),k:rnd(9)})}
+ for(const f of lesson?[.6]:[.28,.63]){const r=roadAt(tot*f+rnd(-60,60));streams.push({x:r.x,y:r.y,nx:r.nx,ny:r.ny,w:rnd(40,52),k:rnd(9)})}
  const wet=(x,y,m)=>streams.some(q=>Math.abs((x-q.x)*q.ny-(y-q.y)*q.nx)<m&&Math.abs((x-q.x)*q.nx+(y-q.y)*q.ny)<700);
  const taken=(x,y,m)=>gard.some(q=>Math.hypot(q.x-x,q.y-y)<m),hit=(x,y,m)=>houses.some(h=>Math.abs(h.x-x)<h.w/2+m&&Math.abs(h.y-y)<h.d/2+m*1.3),gard=[];
  houses.push({x:goal.x,y:goal.y-88,w:170,d:70,h:62,k:'hall',v:0,al:1,goal:1});
@@ -192,7 +203,7 @@ function start(i){
  for(let d=8;d<tot;d+=21){const r=roadAt(d),q=roadAt(d+20),steep=Math.abs(ht(q.x,q.y)-ht(r.x,r.y))/20>.17,row=(d/21|0)%2,a=Math.atan2(r.ny,r.nx);if(wet(r.x,r.y,34))continue;
   if(steep)stones.push({x:r.x,y:r.y,a,hw:43,hh:8,st:1,c:0});else{let u=-42;const cut=row?[19,30,20,15]:[28,18,26,12];for(const w of cut){stones.push({x:r.x+r.nx*(u+w/2),y:r.y+r.ny*(u+w/2),a,hw:w/2-1.6,hh:8.6,c:rnd(3)|0});u+=w}}}
  /* gates over the lane, trees and small things everywhere else */
- for(const f of[.1,.47,.93]){const r=roadAt(tot*f);deco.push({x:r.x,y:r.y,k:'torii',z:1})}
+ for(const f of lesson?[.93]:[.1,.47,.93]){const r=roadAt(tot*f);deco.push({x:r.x,y:r.y,k:'torii',z:1})}
  for(let d=30;d<tot-40;d+=46){const r=roadAt(d),s=rnd()<.5?-1:1,o=rnd(70,250),x=r.x+r.nx*o*s,y=r.y+r.ny*o*s;if(roadDist(x,y)<66||wet(x,y,40)||taken(x,y,96)||hit(x,y,34))continue;const u=rnd();deco.push(u<.62?{x,y,k:'tree',v:rnd(3)|0,z:rnd(.75,1.2),sw:rnd(9)}:u<.8?{x,y,k:'toro'}:{x,y,R:rnd(20,32),k:'bloom',flat:1,sd:rnd(99)})}
  ladies=[];for(let d=rnd(230,330);d<tot-300;d+=rnd(330,520)){const r=roadAt(d);for(const s of rnd()<.5?[-1,1]:[1,-1]){const o=rnd(60,74),x=r.x+r.nx*o*s,y=r.y+r.ny*o*s;if(roadDist(x,y)<54||wet(x,y,46)||taken(x,y,86)||hit(x,y,20))continue;const n=1+(rnd()<.45?1:0),v=rnd(5)|0;for(let i=0;i<n;i++){const l={x:x+i*36*(r.nx*s>0?1:-1),y:y+i*9,k:'lady',v:(v+i*2)%5,sw:rnd(9),dance:rnd()<.4,par:rnd()<.3,gig:0,cool:0,f:1};if(!hit(l.x,l.y,18)){ladies.push(l);deco.push(l)}}break}}
  deco=deco.filter(q=>q.k!=='tree'||Math.hypot(q.x-goal.x,q.y-goal.y)>250);
@@ -208,7 +219,7 @@ function start(i){
  duck=E.item==='duck'?{x:-30,y:20,h:5}:null;
  cam.x=0;cam.y=-60;cam.z=ht(0,0);late=0;shades=null;kills=0;found=new Set();power=null;bolts=[];gusts=[];boltAt=gustAt=0;heat=0;zoo=[];zooTold=false;blow=0;stop=0;shake=0;meter=1;unspin();spin.last=0;quiet=2.4;wave=0;bossUp=false;boss=null;blade.len=0;blade.trail=[];blade.late=[];
  $('ml').textContent=E.m;hud();air=Array.from({length:reduce?0:42},()=>({x:rnd(),y:rnd(),s:rnd(.6,1.4),r:rnd(9)}));
- say(save.quiet?'Quiet hands. Cut as few as you can.':E.goal,4.5);mode='play';clearTimeout(fin);$('end').classList.remove('on');save.e=i;store();lists();
+ say(save.quiet?'Quiet hands. Cut as few as you can.':E.goal,4.5);mode='play';clearTimeout(fin);$('end').classList.remove('on');if(!lesson)save.e=i;store();lists();
 }
 let pals={},shades=null;function palFor(k){return pals[k]||(pals[k]=k==='sheet'?[E.road,E.g[1],E.g[0],E.g[1],E.g[1]]:palRaw(k))}
 function palRaw(k){const L=E.leaf;return k==='bush'||k==='bamboo'?[L[0],L[1],L[2],L[2],L[0]]:k==='rock'?['#c3c8cf','#9aa2ad','#dfe3e8','#c3c8cf','#c3c8cf']:k==='lamp'?['#f3936a','#8a5a40','#f9bd93','#f4c04e','#f4c04e']:k==='cloth'?['#dbe6fb','#9a7452','#ffffff','#8fb0f5','#ffffff']:k==='pot'?['#7f9de0','#5b7ac2','#a9c0f0','#e6dcc6','#fff']:['#d9b27c','#a87f4f','#eccf9f','#6b4a30','#fff']}
@@ -229,10 +240,10 @@ function ambush(size){
   if(!p){let a,d,q=0;do{a=Math.atan2(hd.y,hd.x)+rnd(-1.15,1.15);d=rnd(110,280);p={x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,k:'sheet',p:palFor('sheet')}}while(q++<8&&!onGlass(p.x,p.y,-20))}
   chain(p,n);left-=n}
  if(wave===1)say('That was not a shrub.');else if(rnd()<.45)say(pick(['The laundry has a sword.','You were just walking.','Even the rocks.','The whole street stood up.','Nobody here has a job.','Somebody told the bamboo.','The pot was listening.']))}
-function spawnBoss(){bossUp=true;const pal=BOSSP;boss={sh:'doll',x:goal.x,y:goal.y-10,tx:0,ty:46,bx:goal.x,by:goal.y-10,born:0,from:'sheet',fp:palFor('sheet'),pal,kind:'boss',hp:Math.max(5,14+lvl*3-found.size*2),mh:14+lvl*3,r:34,sz:2.5,sp:66,st:0,t:2,face:1,walk:0,sid:-1,kx:0,ky:0,orb:1,first:true};foes.push(boss);ambush(5+lvl*2);say({soup:'The doorman wants your soup.',umbrella:'The doorman says it is his umbrella.',cat:'The doorman is allergic to cats.',duck:'The doorman and the duck have history.',cake:'The doorman was not invited.'}[E.item]+' Cut him down to open the door.',5)}
+function spawnBoss(){bossUp=true;const pal=BOSSP;boss={sh:'doll',x:goal.x,y:goal.y-10,tx:0,ty:46,bx:goal.x,by:goal.y-10,born:0,from:'sheet',fp:palFor('sheet'),pal,kind:'boss',hp:Math.max(5,14+lvl*3-found.size*2),mh:14+lvl*3,r:34,sz:2.5,sp:66,st:0,t:2,face:1,walk:0,sid:-1,kx:0,ky:0,orb:1,first:true};foes.push(boss);if(tut){boss.hp=boss.mh=10;return}ambush(5+lvl*2);say({soup:'The doorman wants your soup.',umbrella:'The doorman says it is his umbrella.',cat:'The doorman is allergic to cats.',duck:'The doorman and the duck have history.',cake:'The doorman was not invited.'}[E.item]+' Cut him down to open the door.',5)}
 function hurt(n,x,y){if(P.inv>0||mode!=='play')return;P.hp-=n;P.inv=.22;shake=Math.min(9,shake+n*.8);noise(.09,500,.16);buzz(18);
  for(let i=0;i<4;i++)bit(P.x,P.y,30,HP[i%3]);if(E.item==='umbrella')meter-=n*.0085;
- if(P.hp<=0){P.hp=0;finish(false)}}
+ if(tut)P.hp=Math.max(P.hp,40);if(P.hp<=0){P.hp=0;finish(false)}}
 function bit(x,y,z,c,p=1){if(bits.length>260)return;const a=rnd(TAU),v=rnd(40,170)*p;bits.push({x,y,z,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:rnd(60,230),r:rnd(TAU),w:rnd(-9,9),c,s:rnd(3,7),t:rnd(.7,1.6)})}
 function cut(e,dx,dy,dmg){ /* dx,dy is the direction of the swipe on the glass */
  const hs=e.hs||(e.hs={});if(hs[blade.slot]===blade.sid||e.born<.18)return;hs[blade.slot]=blade.sid;
@@ -391,25 +402,25 @@ function step(dt){
   if(e.st===0){let vx=dx/d*Math.sign(d-want),vy=dy/d*Math.sign(d-want);if(Math.abs(d-want)<12){vx=-dy/d*e.orb*.5;vy=dx/d*e.orb*.5}
    if(big&&(Math.hypot(P.x-goal.x,P.y-goal.y)>400||wall(e,P))){const gx=goal.x-e.x,gy=goal.y+20-e.y,q=Math.hypot(gx,gy);vx=vy=0;if(q>14){vx=gx/q;vy=gy/q}}
    const cs=e.cold>0?.12:1;e.x+=vx*e.sp*cs*dt;e.y+=vy*e.sp*cs*dt;e.mv=Math.hypot(vx,vy);e.walk+=e.sp*dt*.1*e.mv;
-   if(e.t<=0&&(e.kind==='bow'?d<300:d<reach+4)&&(busy<cap||big)&&!wall(e,P)){e.st=1;e.t=big?1.15:.42;e.aim=Math.atan2(dy,dx);busy++}else if(e.t<-3)e.t=rnd(.5,1.5)}
+   if(e.t<=0&&(e.kind==='bow'?d<300:d<reach+4)&&(busy<cap||big)&&!wall(e,P)){e.st=1;e.t=big?1.15:e.slow||.42;e.aim=Math.atan2(dy,dx);busy++}else if(e.t<-3)e.t=rnd(.5,1.5)}
   else if(e.st===1&&e.t<=0){e.st=2;e.t=.18;const blk=blade.down&&blade.len<100&&blade.v<1&&Math.abs(angd(blade.a,Math.atan2(-dy,-dx)))<.95;
    if(e.kind==='bow'){arrows.push({x:e.x,y:e.y,vx:dx/d*235,vy:dy/d*235,t:2.4});tone(520,.05,'triangle',.04)}
-   else if(d<reach+(big?26:14)&&!wall(e,P)&&(!big||Math.abs(angd(e.aim,Math.atan2(dy,dx)))<.8)){if(blk){e.st=3;e.t=big?1.5:1;e.kx-=dx/d*190/(big?2:1);e.ky-=dy/d*190/(big?2:1);tone(1250,.12,'square',.035);tone(1870,.1,'square',.025);for(let i=0;i<5;i++)bit(P.x-dx/d*20,P.y-dy/d*20,30,'#fff',.7);buzz(8)}else{P.by=big?'boss':'';hurt(big?18:5+Math.min(7,lvl*1.2))}}if(big){shake=Math.min(9,shake+5);noise(.2,240,.3);for(let i=0;i<8;i++)bit(e.x+Math.cos(e.aim)*80,e.y+Math.sin(e.aim)*80,4,E.g[1])}}
+   else if(d<reach+(big?26:14)&&!wall(e,P)&&(!big||Math.abs(angd(e.aim,Math.atan2(dy,dx)))<.8)){if(blk){if(tut)tut.block++;e.st=3;e.t=big?1.5:1;e.kx-=dx/d*190/(big?2:1);e.ky-=dy/d*190/(big?2:1);tone(1250,.12,'square',.035);tone(1870,.1,'square',.025);for(let i=0;i<5;i++)bit(P.x-dx/d*20,P.y-dy/d*20,30,'#fff',.7);buzz(8)}else{P.by=big?'boss':'';hurt(big?18:5+Math.min(7,lvl*1.2))}}if(big){shake=Math.min(9,shake+5);noise(.2,240,.3);for(let i=0;i<8;i++)bit(e.x+Math.cos(e.aim)*80,e.y+Math.sin(e.aim)*80,4,E.g[1])}}
   else if(big&&e.st===2&&e.t<=0&&save.quiet&&(e.puff=(e.puff||0)+1)>=3){e.dead=true;boss=null;goal.open=true;say('The doorman is out of breath. He lets you by.',4);props.push({x:e.x,y:e.y,k:'bush',p:palFor('bush'),sw:0});for(let i=0;i<20;i++)bit(e.x,e.y,rnd(90),pick(e.pal))}
   else if(big&&e.st===2&&e.t<=0){e.st=4;e.t=1.7;if(!e.told){e.told=1;say('His sword is stuck. Now.',2)}}
   else if(e.st>=2&&e.t<=0){e.st=0;e.t=big?rnd(.7,1.3):rnd(.6,1.7)}
   for(const o of foes){if(o===e||o.born<.55)continue;const ax=e.x-o.x,ay=e.y-o.y,m=e.r+o.r+1;if(Math.abs(ax)<m&&Math.abs(ay)<m){const l=Math.hypot(ax,ay)||1;if(l<m){const p=(m-l)*.22*(big?.15:1);e.x+=ax/l*p;e.y+=ay/l*p}}}
   if(d<e.r+13){e.x-=dx/d*(e.r+13-d);e.y-=dy/d*(e.r+13-d)}solid(e,big?26:10);
-  if(!big){if(onGlass(e.x,e.y,34))e.off=0;else if((e.off=(e.off||0)+dt)>.3)e.dead=true}} /* off the screen means folded away, which frees a place up ahead */
+  if(!big&&!e.calm){if(onGlass(e.x,e.y,34))e.off=0;else if((e.off=(e.off||0)+dt)>.3)e.dead=true}} /* off the screen means folded away, which frees a place up ahead */
  for(let i=foes.length-1;i>=0;i--)if(foes[i].dead)foes.splice(i,1);
  for(let i=arrows.length-1;i>=0;i--){const a=arrows[i];a.x+=a.vx*dt;a.y+=a.vy*dt;a.t-=dt;const d=Math.hypot(a.x-P.x,a.y-P.y);let gone=a.t<0||houses.some(h=>Math.abs(a.x-h.x)<h.w/2&&Math.abs(a.y-h.y)<h.d/2);if(!gone&&d<14){if(blade.down&&blade.len<100&&Math.abs(angd(blade.a,Math.atan2(-a.vy,-a.vx)))<.95){tone(1100,.08,'square',.03);bit(a.x,a.y,26,'#a87f4f')}else{P.by='';hurt(6);if(P.stuck.length<9)P.stuck.push({x:rnd(-9,9),y:rnd(14,38),a:rnd(-.6,.6)+(a.vx>0?0:Math.PI)})}gone=true}if(gone)arrows.splice(i,1)}
  /* no relaxing */
  const hd=heading();let front=0;for(const e of foes)if((e.x-P.x)*hd.x+(e.y-P.y)*hd.y>-45)front++;
  if(front<7+lvl*2)quiet-=(front?1:2.4)*dt*(spd<15?1.6:1);
  const gd=Math.hypot(goal.x-P.x,goal.y-P.y);
- if(quiet<=0&&!bossUp){quiet=rnd(.9,2.4);ambush(Math.min(41,10+wave*3+lvl*4)+(rnd(5)|0))}
+ if(tut)coach(dt);else{if(quiet<=0&&!bossUp){quiet=rnd(.9,2.4);ambush(Math.min(41,10+wave*3+lvl*4)+(rnd(5)|0))}
  if(boss&&front<5&&quiet<=0){quiet=5;ambush(6+lvl*2)}
- if(!bossUp&&gd<330)spawnBoss();
+ if(!bossUp&&gd<330)spawnBoss()}
  if(goal.open&&gd<62)finish(true);
  if(sayT>0&&(sayT-=dt)<=0)$('say').style.opacity=0;
 }
@@ -666,9 +677,9 @@ function draw(){
  for(const a of air){const t=time,k=E.air;let x,y;if(k==='rain'){x=(a.x*W-t*60*a.s-cam.x*S*.4)%W;y=(a.y*H+t*620*a.s)%H;if(x<0)x+=W;g.strokeStyle='rgba(47,99,230,.3)';g.lineWidth=1.3;g.beginPath();g.moveTo(x,y);g.lineTo(x-2,y+17);g.stroke()}
   else{x=((a.x*W+t*24*a.s+Math.sin(t+a.r)*20-cam.x*S*.5)%W+W)%W;y=((a.y*H+t*36*a.s-cam.y*S*.35)%H+H)%H;g.save();g.translate(x,y);g.rotate(a.r+t*a.s);g.scale(1,Math.cos(t*2*a.s+a.r));poly(k==='snow'?'#fff':k==='leaf'?E.leaf[2]:'#f2b6bd',-4*a.s,2,0,-4*a.s,4*a.s,2);g.restore()}}
  /* folded bird points at the door */
- if(mode==='play'){runeBar();const a=Math.atan2((goal.y-P.y)*K,goal.x-P.x),far=Math.hypot(goal.x-P.x,(goal.y-P.y)*K)*S>Math.min(W,H)*.42;const r=far?Math.min(W,H)*.36:0,x=far?sx(P.x)+Math.cos(a)*r:sx(goal.x),y=far?sy(P.y)+Math.sin(a)*r:sy(goal.y,boss?96:190+ht(goal.x,goal.y))+Math.sin(time*4)*5;
+ if(mode==='play'){runeBar();const aim=tut&&tut.aim||goal,a=Math.atan2((aim.y-P.y)*K,aim.x-P.x),far=Math.hypot(aim.x-P.x,(aim.y-P.y)*K)*S>Math.min(W,H)*.42;const r=far?Math.min(W,H)*.36:0,x=far?sx(P.x)+Math.cos(a)*r:sx(aim.x),y=far?sy(P.y)+Math.sin(a)*r:sy(aim.y,aim!==goal?92+ht(aim.x,aim.y):boss?96:190+ht(goal.x,goal.y))+Math.sin(time*4)*5;
   g.save();g.translate(x,y);g.rotate(far?a:Math.PI/2);const f=5+Math.sin(time*9)*4;poly('#1d45b5',-9,0,2,-f-6,5,0);poly('#6d97f5',-9,0,2,f+6,5,0);poly('#2f63e6',-13,-3,18,0,-13,3);g.restore();
-  const jx=joy.id!==null?joy.ox:64,jy=joy.id!==null?joy.oy:H-74;g.globalAlpha=joy.id!==null?.55:.3;g.strokeStyle='#1f55dc';g.lineWidth=2.5;g.beginPath();for(let i=0;i<8;i++){const n=i*TAU/8+.39;i?g.lineTo(jx+Math.cos(n)*46,jy+Math.sin(n)*46):g.moveTo(jx+Math.cos(n)*46,jy+Math.sin(n)*46)}g.closePath();g.stroke();const kx=joy.id!==null?joy.x:jx,ky=joy.id!==null?joy.y:jy;poly('#1f55dc',kx,ky-17,kx+17,ky,kx,ky+17,kx-17,ky);g.globalAlpha=1}
+  const jx=joy.id!==null?joy.ox:64,jy=joy.id!==null?joy.oy:H-74;g.globalAlpha=joy.id!==null?.55:.3;g.strokeStyle='#1f55dc';g.lineWidth=2.5;g.beginPath();for(let i=0;i<8;i++){const n=i*TAU/8+.39;i?g.lineTo(jx+Math.cos(n)*46,jy+Math.sin(n)*46):g.moveTo(jx+Math.cos(n)*46,jy+Math.sin(n)*46)}g.closePath();g.stroke();const kx=joy.id!==null?joy.x:jx,ky=joy.id!==null?joy.y:jy;poly('#1f55dc',kx,ky-17,kx+17,ky,kx,ky+17,kx-17,ky);g.globalAlpha=1;if(tut)ghost()}
 }
 let fin=0,hk=-1,hm=-1;function hud(){if(hk!==kills){hk=kills;$('mk').textContent=kills||save.quiet?kills+' cut':''}const m=Math.round(meter*200);if(m!==hm){hm=m;$('mfill').style.transform=`scaleX(${m/200})`;$('mfill').style.background=meter<.3?'#e2603c':''}}
 
@@ -714,26 +725,60 @@ const TT='<h1>Cold<br>Soup</h1><p>You are taking soup to your auntie. The town i
 let ts0=null;const title=$('title');title.innerHTML=`<div class="half">${TT}</div>`;
 function openTitle(x0,y0,x1,y1){if(ts0==='done')return;ts0='done';wake();const w=title.clientWidth,h=title.clientHeight;if(Math.hypot(x1-x0,y1-y0)<20){x0=0;y0=h*.62;x1=w;y1=h*.38}
  const dx=x1-x0,dy=y1-y0,F=4000/Math.hypot(dx,dy),ax=x0-dx*F,ay=y0-dy*F,bx=x1+dx*F,by=y1+dy*F,nx=-dy*F,ny=dx*F;title.innerHTML='';
- start(save.e);for(const s of[1,-1]){const d=document.createElement('div');d.className='half';d.innerHTML=TT;d.style.clipPath=`polygon(${ax}px ${ay}px,${bx}px ${by}px,${bx+nx*s}px ${by+ny*s}px,${ax+nx*s}px ${ay+ny*s}px)`;title.append(d);const l=Math.hypot(nx,ny);d.getBoundingClientRect();requestAnimationFrame(()=>{d.style.transform=`translate(${nx/l*s*w*.9}px,${ny/l*s*h*.8+120}px) rotate(${s*7}deg)`;d.style.opacity=0})}
+ if(!save.done&&!save.tut)startTut();else start(save.e);for(const s of[1,-1]){const d=document.createElement('div');d.className='half';d.innerHTML=TT;d.style.clipPath=`polygon(${ax}px ${ay}px,${bx}px ${by}px,${bx+nx*s}px ${by+ny*s}px,${ax+nx*s}px ${ay+ny*s}px)`;title.append(d);const l=Math.hypot(nx,ny);d.getBoundingClientRect();requestAnimationFrame(()=>{d.style.transform=`translate(${nx/l*s*w*.9}px,${ny/l*s*h*.8+120}px) rotate(${s*7}deg)`;d.style.opacity=0})}
  title.style.pointerEvents='none';noise(.25,2400,.16);setTimeout(()=>title.classList.remove('on'),620)}
 title.addEventListener('pointerdown',e=>{const[x,y]=pos(e);ts0=[x,y];try{title.setPointerCapture(e.pointerId)}catch(x){}});
 title.addEventListener('pointerup',e=>{if(!Array.isArray(ts0))return;const[x,y]=pos(e);openTitle(ts0[0],ts0[1],x,y)});
 addEventListener('keydown',e=>{if(mode==='title'&&(e.key==='Enter'||e.key===' '))openTitle(0,0,0,0)});
+/* ---------- tutorial: one move at a time, each one waits until you have done it ---------- */
+const mouse=matchMedia('(pointer: fine)').matches;
+function coachOff(){$('coach').classList.remove('on');$('skip').classList.remove('on')}
+function leaveTut(){if(!tut)return;Object.assign(save,tut.keep);tut=null;save.tut=1;coachOff();store()}
+function startTut(){leaveTut();tut={i:-1,wait:0,block:0,shown:'',aim:null,ghost:null,keep:{two:save.two,quiet:save.quiet,w:save.w}};save.two=true;save.quiet=false;save.w='katana';start(0,true);props=[];runes=[];benches=[];cam.y=-78;{const door=q=>Math.hypot(q.x-goal.x,q.y-goal.y)<470;houses=houses.filter(h=>h.goal||!door(h));ponds=ponds.filter(q=>!door(q));deco=deco.filter(q=>q.k!=='pond'||!door(q));const open=q=>q.y<goal.y+430||roadDist(q.x,q.y)>150;ladies=ladies.filter(open);deco=deco.filter(q=>q.flat||q.k==='torii'||(q.k==='lady'?ladies.includes(q):q.k!=='tree'||open(q)))}$('ml').textContent='Practice soup';$('cp').innerHTML=LESSON.map(()=>'<i></i>').join('');$('coach').classList.add('on');$('skip').classList.add('on');nextLesson()}
+function spot(d){const m=roadLen-370;let q=roadAt(clamp(P.far+d,0,m));if(Math.hypot(q.x-P.x,q.y-P.y)<70)q=roadAt(Math.max(0,P.far-d));return q}
+function dummy(x,y,o){foes.push(Object.assign({sh:pick(['doll','frog','rabbit']),x,y,tx:0,ty:0,bx:x,by:y,born:-rnd(.25),from:'bush',fp:palFor('bush'),pal:pick(PAL),coat:null,kind:'doll',hp:1,r:13,sz:1,sp:0,st:0,t:1e6,face:1,walk:rnd(9),kx:0,ky:0,orb:1,first:true,calm:true},o))}
+function line(n,d,o){const c=spot(d),a=Math.atan2(c.y-P.y,c.x-P.x);tut.aim={x:c.x,y:c.y};for(let i=0;i<n;i++){const k=(i-(n-1)/2)*34;dummy(c.x-Math.sin(a)*k,c.y+Math.cos(a)*k,o)}}
+const LESSON=[
+{t:()=>mouse?'Walk with the arrow keys or W A S D.':'Put a thumb in the lower left and drag to walk.',ghost:'walk',on(){tut.x=P.x;tut.y=P.y},done:()=>Math.hypot(P.x-tut.x,P.y-tut.y)>130},
+{t:()=>(mouse?'Hold the mouse button and s':'S')+'wipe fast across them. Speed makes the sword long.',ghost:'slash',fill(){line(3,125)},done:()=>kills-tut.k>=3},
+{t:()=>'Teal ones wear two coats. Slash one way, then snap straight back.',ghost:'snap',fill(){line(3,110,{coat:COAT})},done:()=>kills-tut.k>=3},
+{t:()=>'This one swings back. '+(mouse?'Hold the button on him and stay still':'Put your finger on him and hold still')+' to block.',ghost:'hold',fill(){line(1,130,{calm:false,sp:85,t:.5,slow:1.15})},done:()=>tut.block>=2},
+{t:()=>'Now spin. Draw circles round and round without stopping.',ghost:'spin',fill(){for(let i=0;i<14;i++){const a=i*TAU/14;dummy(P.x+Math.cos(a)*(i&1?95:135),P.y+Math.sin(a)*(i&1?95:135))}tut.aim=null},low:3,done:()=>spin.last>=3},
+{t:()=>'Walk into the glowing rune to borrow its power.',on(){const c=spot(150);runes=[{x:c.x,y:c.y,k:'wind',sw:0}];tut.aim=runes[0]},done:()=>!runes.length},
+{t:()=>'This one is wind. Swipe fast and your slash keeps flying.',ghost:'slash',fill(){line(5,190);const c=spot(235),a=Math.atan2(c.y-P.y,c.x-P.x);for(let i=0;i<5;i++)dummy(c.x-Math.sin(a)*(i-2)*34,c.y+Math.cos(a)*(i-2)*34)},done:()=>kills-tut.k>=7},
+{t:()=>'Your scarf is your health, and it got short. Stand still at the bench to mend it.',on(){P.hp=60;const c=spot(140);benches=[{x:c.x+c.nx*22,y:c.y+c.ny*22,left:1,rang:true}];tut.aim=benches[0]},done:()=>P.hp>=135},
+{t:()=>'Out there, sitting down calls a crowd. Now follow the little blue bird to the door.',on(){P.hp=P.max;benches=[]},done:()=>Math.hypot(goal.x-P.x,goal.y-P.y)<330},
+{t:()=>!boss?'The doorman guards every door.':boss.st===1?'He is swinging. Get out of the red fan!':boss.st>=3?'His sword is stuck. Cut him now!':'The doorman guards every door. Get close and wait for his red fan.',on(){spawnBoss()},done:()=>goal.open},
+{t:()=>'The door is open. Walk in.',on(){},done:()=>false}];
+function nextLesson(){for(const e of foes){e.dead=true;for(let i=0;i<4;i++)bit(e.x,e.y,28,e.pal[0])}foes=[];tut.i++;tut.k=kills;tut.block=0;tut.aim=null;tut.wait=0;tut.gap=0;spin.last=0;const L=LESSON[tut.i];tut.ghost=L.ghost||null;if(L.on)L.on();if(L.fill)L.fill();[...$('cp').children].forEach((d,i)=>d.className=i<tut.i?'on':i===tut.i?'now':'')}
+function coach(dt){const L=LESSON[tut.i];meter=1;if(power)power.t=Math.max(power.t,tut.i===6?6:0);let t=L.t();
+ if(tut.wait>0){t='Got it.';if((tut.wait-=dt)<=0)return nextLesson()}
+ else if(L.done()){tut.wait=1.1;tut.ghost=null;chord()[2].slice(0,4).forEach((n,i)=>koto(st(n),.3,i*.09,0,2.4))}
+ else if(L.fill&&foes.length<(L.low||1)&&(tut.gap+=dt)>.8){tut.gap=0;foes=[];if(tut.i!==4)tut.k=Math.min(tut.k,kills);L.fill()}
+ if(t!==tut.shown){tut.shown=t;$('ct').textContent=t}}
+/* a see through finger shows the move until you start doing it */
+function ghost(){const k=tut.ghost;if(!k||tut.wait>0||(k==='walk'?joy.id!==null:blade.down))return;const e=k==='hold'&&foes[0],c=tut.aim||{x:P.x,y:P.y-100},cx=sx(P.x),cy=sy(P.y,24+ht(P.x,P.y)),a0=Math.atan2((c.y-P.y)*K,c.x-P.x),R=Math.min(135*S,W*.36),
+ f=u=>{if(k==='walk')return[64+Math.sin(u*4)*8,H-74-38*ease(clamp(u*1.6))];if(k==='hold')return e?[sx(e.x),sy(e.y,26+ht(e.x,e.y))]:[cx,cy-R];if(k==='spin'){const a=u*TAU*2-1.5;return[cx+Math.cos(a)*R*.85,cy+Math.sin(a)*R*.75]}
+  const v=k==='slash'?ease(clamp(u*2.2)):u<.5?ease(clamp(u*2.9)):1-ease(clamp((u-.5)*2.9)),a=a0-.95+1.9*v;return[cx+Math.cos(a)*R,cy+Math.sin(a)*R]};
+ if(k==='walk'&&mouse)return;const u=(time/(k==='spin'?2:1.9))%1,q=f(u);g.lineCap='round';for(let i=9;i>0;i--){const a=f(Math.max(0,u-i*.018)),b=f(Math.max(0,u-(i-1)*.018));g.strokeStyle=`rgba(31,85,220,${.07*(10-i)})`;g.lineWidth=(16-i)*1.1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ if(k==='hold'){g.strokeStyle='rgba(31,85,220,.6)';g.lineWidth=3;g.beginPath();g.arc(q[0],q[1],20+((time*22)%20),0,TAU);g.stroke()}
+ g.fillStyle='rgba(255,255,255,.88)';g.strokeStyle='#1f55dc';g.lineWidth=3.5;g.beginPath();g.arc(q[0],q[1],16,0,TAU);g.fill();g.stroke()}
+$('skip').onclick=()=>{wake();start(save.done?save.e:0)};
 function finish(ok){if(mode!=='play')return;mode='end';joy.id=slashId=null;blade.down=false;$('say').style.opacity=0;let gift='';
- if(ok){save.done=Math.max(save.done,lvl+1);if(E.win&&!save.own.includes(E.win)){save.own.push(E.win);save.w=E.win;gift=' You were given the '+WPN[E.win].n.toLowerCase()+'.'}[5,8,12,17,19,24].forEach((n,i)=>koto(st(n),.34,i*.13,0,3.4));bass(st(-7),2.6,.16,0)}else{for(let i=0;i<40;i++)bit(P.x,P.y,30,HP[i%3],1.3);[17,12,8,5].forEach((n,i)=>koto(st(n),.34,i*.24,0,3));bass(st(-14),2.8,.15,.3)}
- const q=save.quiet,ei=lvl%ERR.length;if(!q)save.best=Math.max(save.best,kills);else if(ok)save.least[ei]=Math.min(save.least[ei]??1e9,kills);store();$('eh').textContent=ok?'Delivered to '+E.to:'You folded';$('ep').textContent=ok?(meter>.3?E.good:E.bad)+gift:P.by==='boss'?'The doorman got you. Step out of the red fan, then cut him while his sword is stuck in the ground.':'It took a great many of them. They are already pretending to be bushes again.';$('es').textContent='Paper cut: '+kills+'. '+(q?(save.least[ei]===undefined?'':'Fewest here: '+save.least[ei]+'.')+(ok&&!kills?' Nobody was cut. The shrubs will talk about this for years.':''):'Most ever: '+save.best+'.');
- $('next').textContent=ok?'Next errand':'Get back up';$('again').style.visibility=ok?'visible':'hidden';$('end').classList.toggle('win',ok);clearTimeout(fin);fin=setTimeout(()=>{$('end').classList.add('on')},ok?3200:900);if(ok){for(let i=0;i<40;i++)bits.push({x:P.x+rnd(-60,60),y:P.y+rnd(-40,40),z:rnd(20,130),vx:rnd(30,120),vy:rnd(-30,30),vz:rnd(20,120),r:rnd(TAU),w:rnd(-5,5),c:pick(PINK),s:rnd(3,5),t:rnd(2,4),leaf:1});for(const l of ladies)if(Math.hypot(l.x-P.x,l.y-P.y)<300)l.dance=true};lists()}
-$('next').onclick=()=>{wake();start($('again').style.visibility==='hidden'?lvl:lvl+1)};$('again').onclick=()=>{wake();start(lvl)};
-function lists(){const wl=$('wl');wl.innerHTML='';for(const k in WPN){const b=document.createElement('button'),own=save.own.includes(k),i=ERR.findIndex(e=>e.win===k);b.innerHTML=`${WPN[k].n}<small>${own?WPN[k].d:'Reward for: '+ERR[i].n}</small>`;b.disabled=!own;if(k===save.w)b.className='sel';b.onclick=()=>{save.w=k;blade.len=0;blade.trail=[];blade.late=[];store();lists()};wl.append(b)}
- const tw=document.createElement('button');tw.innerHTML='Second sword<small>'+(save.two?'Snap back the other way to draw it. Tap to put it away.':'Put away. Tap to draw it.')+'</small>';if(save.two)tw.className='sel';tw.onclick=()=>{save.two=!save.two;blade.trail=[];store();lists()};wl.append(tw);
- const el=$('el');el.innerHTML='';ERR.forEach((e,i)=>{const b=document.createElement('button'),n=lvl>=ERR.length&&lvl%ERR.length===i?lvl:i;b.innerHTML=`${e.n}<small>${i<=save.done?'To '+e.to:'Finish the one before it'}</small>`;b.disabled=i>save.done;if(mode!=='title'&&lvl%ERR.length===i)b.className='sel';b.onclick=()=>{title.classList.remove('on');ts0='done';toggle(false);start(n)};el.append(b)});$('qt').innerHTML='Quiet hands<small>'+(save.quiet?'On. Tap to go back to normal.':'Off. Deliver while cutting as few as you can. Tap to start this errand that way.')+'</small>';$('qt').className=save.quiet?'sel':'';$('snd').textContent=save.snd?'Sound is on':'Sound is off'}
+ if(ok){if(!tut)save.done=Math.max(save.done,lvl+1);if(!tut&&E.win&&!save.own.includes(E.win)){save.own.push(E.win);save.w=E.win;gift=' You were given the '+WPN[E.win].n.toLowerCase()+'.'}[5,8,12,17,19,24].forEach((n,i)=>koto(st(n),.34,i*.13,0,3.4));bass(st(-7),2.6,.16,0)}else{for(let i=0;i<40;i++)bit(P.x,P.y,30,HP[i%3],1.3);[17,12,8,5].forEach((n,i)=>koto(st(n),.34,i*.24,0,3));bass(st(-14),2.8,.15,.3)}
+ const q=save.quiet,ei=lvl%ERR.length;if(tut)save.tut=1;else if(!q)save.best=Math.max(save.best,kills);else if(ok)save.least[ei]=Math.min(save.least[ei]??1e9,kills);store();$('eh').textContent=ok?'Delivered to '+E.to:'You folded';$('ep').textContent=ok?(meter>.3?E.good:E.bad)+gift:P.by==='boss'?'The doorman got you. Step out of the red fan, then cut him while his sword is stuck in the ground.':'It took a great many of them. They are already pretending to be bushes again.';$('es').textContent='Paper cut: '+kills+'. '+(q?(save.least[ei]===undefined?'':'Fewest here: '+save.least[ei]+'.')+(ok&&!kills?' Nobody was cut. The shrubs will talk about this for years.':''):'Most ever: '+save.best+'.');
+ $('next').textContent=ok?'Next errand':'Get back up';$('again').style.visibility=ok?'visible':'hidden';$('end').classList.toggle('win',ok);clearTimeout(fin);fin=setTimeout(()=>{$('end').classList.add('on')},ok?3200:900);if(ok){for(let i=0;i<40;i++)bits.push({x:P.x+rnd(-60,60),y:P.y+rnd(-40,40),z:rnd(20,130),vx:rnd(30,120),vy:rnd(-30,30),vz:rnd(20,120),r:rnd(TAU),w:rnd(-5,5),c:pick(PINK),s:rnd(3,5),t:rnd(2,4),leaf:1});for(const l of ladies)if(Math.hypot(l.x-P.x,l.y-P.y)<300)l.dance=true};if(tut){coachOff();$('eh').textContent='That is all of it';$('ep').textContent='You can walk, slash, snap back, block, spin, borrow a rune and outlast a doorman. Auntie is waiting.';$('es').textContent='';$('next').textContent=save.done?'Back to the errands':'Start the first errand';$('again').textContent='Practice again'}else $('again').textContent='Do it again';lists()}
+$('next').onclick=()=>{wake();if(tut)return start(save.done?save.e:0);start($('again').style.visibility==='hidden'?lvl:lvl+1)};$('again').onclick=()=>{wake();if(tut)startTut();else start(lvl)};
+function lists(){const wl=$('wl');wl.innerHTML='';for(const k in WPN){const b=document.createElement('button'),own=save.own.includes(k),i=ERR.findIndex(e=>e.win===k);b.innerHTML=`${WPN[k].n}<small>${own?WPN[k].d:'Reward for: '+ERR[i].n}</small>`;b.disabled=!own;if(k===save.w)b.className='sel';b.onclick=()=>{save.w=k;if(tut)tut.keep.w=k;blade.len=0;blade.trail=[];blade.late=[];store();lists()};wl.append(b)}
+ const tw=document.createElement('button');tw.innerHTML='Second sword<small>'+(save.two?'Snap back the other way to draw it. Tap to put it away.':'Put away. Tap to draw it.')+'</small>';if(save.two)tw.className='sel';tw.onclick=()=>{save.two=!save.two;if(tut)tut.keep.two=save.two;blade.trail=[];store();lists()};wl.append(tw);
+ const el=$('el');el.innerHTML='';{const b=document.createElement('button');b.innerHTML='Tutorial<small>Practice every move, nothing can hurt you</small>';if(tut)b.className='sel';b.onclick=()=>{wake();title.classList.remove('on');ts0='done';toggle(false);startTut()};el.append(b)}ERR.forEach((e,i)=>{const b=document.createElement('button'),n=lvl>=ERR.length&&lvl%ERR.length===i?lvl:i;b.innerHTML=`${e.n}<small>${i<=save.done?'To '+e.to:'Finish the one before it'}</small>`;b.disabled=i>save.done;if(mode!=='title'&&!tut&&lvl%ERR.length===i)b.className='sel';b.onclick=()=>{title.classList.remove('on');ts0='done';toggle(false);start(n)};el.append(b)});$('qt').innerHTML='Quiet hands<small>'+(save.quiet?'On. Tap to go back to normal.':'Off. Deliver while cutting as few as you can. Tap to start this errand that way.')+'</small>';$('qt').className=save.quiet?'sel':'';$('snd').textContent=save.snd?'Sound is on':'Sound is off'}
 function toggle(v){menu=v;$('menu').classList.toggle('on',v);$('burger').setAttribute('aria-expanded',v);joy.id=slashId=null;blade.down=false}
-$('qt').onclick=()=>{save.quiet=!save.quiet;store();lists();if(E){toggle(false);start(lvl)}};$('burger').onclick=()=>toggle(!menu);$('snd').onclick=()=>{save.snd=!save.snd;if(save.snd)wake();store();lists()};
+$('qt').onclick=()=>{leaveTut();save.quiet=!save.quiet;store();lists();if(E){toggle(false);start(lvl)}};$('burger').onclick=()=>toggle(!menu);$('snd').onclick=()=>{save.snd=!save.snd;if(save.snd)wake();store();lists()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='play')toggle(true);if(ac)ac.suspend()}else if(ac&&save.snd)ac.resume()});
 
 /* ---------- loop ---------- */
 let last=0;function tick(dt){if(!E||menu)return;blossomStep(dt);if(stop>0){stop-=dt;drift(dt*.25)}else{if(mode==='play')step(dt);else if(mode==='end')time+=dt;drift(dt)}
- const k=1-Math.exp(-dt*5);cam.x+=(P.x+P.vx*.3-cam.x)*k;cam.y+=(P.y+P.vy*.3-20-cam.y)*k;cam.z+=(ht(P.x,P.y)-cam.z)*k;hud()}
+ const k=1-Math.exp(-dt*5);cam.x+=(P.x+P.vx*.3-cam.x)*k;cam.y+=(P.y+P.vy*.3-(tut?78:20)-cam.y)*k;cam.z+=(ht(P.x,P.y)-cam.z)*k;hud()}
 function frame(t){const dt=Math.min(.04,(t-last)/1000||0);if(mode==='play'&&!menu&&t-last<200){slow=slow*.98+(t-last)*.02;if(slow>24&&res>.55){res*=.8;slow=16;size()}}last=t;tick(dt);draw();music();requestAnimationFrame(frame)}
 size();lists();requestAnimationFrame(frame);
 </script>
