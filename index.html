@@ -383,10 +383,12 @@ function pinwheel(){ /* one folded petal for every full turn */
 function sword(){
  const z=24,X=(x)=>sx(P.x+x),Y=(y)=>sy(P.y+y,z),T=blade.trail;
  const sets=[0,1,2].map(h=>T.filter(t=>h===2?t.late:!t.late&&t.h===h)),tint=(h,age)=>`hsl(${((h===2?285:h?368:222)+Math.min(170,spin.n*42)*(1-age))%360} 100% ${74-Math.min(3,spin.n)}%)`;
- g.globalCompositeOperation='multiply';sets.forEach((T,h)=>{for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i];if(a.s!==b.s)continue;const age=1-(time-b.t)/life();if(age<=0)continue;
+ /* a trail fades by distance as well as time, so it never laps itself */
+ for(const T of sets){let q=0;for(let i=T.length-1;i>=0;i--){if(i<T.length-1)q+=Math.abs(angd(T[i].a,T[i+1].a));T[i].f=Math.min(1-(time-T[i].t)/life(),1-q/(save.two?4:5.6))}}
+ g.globalCompositeOperation='multiply';sets.forEach((T,h)=>{for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i];if(a.s!==b.s)continue;const age=b.f;if(age<=0)continue;
   if(save.w==='chain'){g.globalAlpha=age;g.strokeStyle=tint(h,age);g.lineWidth=(5+spin.n)*age*S;g.beginPath();g.moveTo(sx(a.fx),sy(a.fy,z));g.lineTo(sx(b.fx),sy(b.fy,z));g.stroke();continue}
   const k=1-age*.72*clamp(b.l/170,.3,1);g.globalAlpha=Math.min(1,age*1.7)*(h===2?.5:lerp(save.two?.55:.75,.92,Math.min(1,spin.n/3)));poly(tint(h,age),X(a.x*k),Y(a.y*k),X(a.x),Y(a.y),X(b.x),Y(b.y),X(b.x*k),Y(b.y*k))}});
- g.globalCompositeOperation='source-over';if(save.w!=='chain'){g.strokeStyle='#fff';g.lineWidth=2.2*S;for(const T of sets)for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i],age=1-(time-b.t)/life();if(a.s!==b.s||age<=0)continue;g.globalAlpha=age;g.beginPath();g.moveTo(X(a.x),Y(a.y));g.lineTo(X(b.x),Y(b.y));g.stroke()}}
+ g.globalCompositeOperation='source-over';if(save.w!=='chain'){g.strokeStyle='#fff';g.lineWidth=2.2*S;for(const T of sets)for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i],age=b.f;if(a.s!==b.s||age<=0)continue;g.globalAlpha=age;g.beginPath();g.moveTo(X(a.x),Y(a.y));g.lineTo(X(b.x),Y(b.y));g.stroke()}}
  const w=save.w==='cleaver'?8:3.4,rest=blade.len<=5,main=rest?(P.face>0?.5:2.64):blade.a;
  for(const h of save.two?[1,0]:[0]){const l=Math.max(blade.len*(h?.94:1),26),a=h?(rest?Math.PI-main:main-hand.sg*hand.off):main,c=Math.cos(a),s=Math.sin(a),TT=sets[h],dark=h?'#a8321c':'#1d45b5',side=h?'#f39a79':'#7fa2ee';
  if(spin.n&&save.w!=='chain')for(let i=1;i<=spin.n;i++){const q=a-spin.dir*i*.2,c=Math.cos(q),n=Math.sin(q);g.globalAlpha=.6*(1-i/(spin.n+1));poly(i&1?'#ffffff':h?'#ffc9b3':'#9dbbfa',X(c*20-n*4),Y(n*20+c*4),X(c*l),Y(n*l),X(c*20+n*4),Y(n*20-c*4))}
