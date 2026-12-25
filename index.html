@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- BLUE PHONE EDIT: Cold Soup, spin build up, second sword, doorman rules, sunset town, quiet hands challenge, each hand draws by itself, origami, geisha, koto music -->
+<!-- BLUE PHONE EDIT: Cold Soup, spin build up, second sword, doorman rules, sunset town, quiet hands challenge, each hand draws by itself, origami, geisha, soft music -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -248,7 +248,7 @@ function wall(a,b){const dx=b.x-a.x,dy=b.y-a.y,n=Math.ceil(Math.hypot(dx,dy)/9);
 let heat=0,zoo=[],wyrm=null,wyrmAt=-99,zooTold=false;const KINDS=['swan','frog','crane','butterfly','boat','fish','bunny'];
 const refold=()=>heat>7&&zoo.length<28&&Math.random()<clamp((heat-5)/22,.12,.65)?pick(KINDS.slice(0,Math.min(7,4+lvl))):null;
 function hatch(h){if(zoo.length>=28)return;const a=Math.atan2(h.y-P.y,h.x-P.x)+rnd(-.7,.7);zoo.push({k:h.ori,x:h.x,y:h.y,z:h.z,a,vx:Math.cos(a)*30,vy:Math.sin(a)*30,vz:h.ori==='crane'||h.ori==='butterfly'?0:90,t:rnd(5,7.5),n:0,w:rnd(.1,.6),p:h.pal===COAT?COAT:h.pal,z0:rnd(.95,1.35),s:rnd(9)});tone(rnd(700,1100),.07,'triangle',.03,0,1500);
- if(!zooTold){zooTold=true;say('The scraps are folding themselves.',2.6)}if(heat>30&&!wyrm&&time-wyrmAt>28){wyrmAt=time;wyrm={x:h.x,y:h.y,z:10,a,t:8,n:0,tail:[]};say('That one is a dragon.',2.6);for(let i=0;i<11;i++)koto(hz(i+2),.3,i*.05);chime(.03,.55)}}
+ if(!zooTold){zooTold=true;say('The scraps are folding themselves.',2.6)}if(heat>30&&!wyrm&&time-wyrmAt>28){wyrmAt=time;wyrm={x:h.x,y:h.y,z:10,a,t:8,n:0,tail:[]};say('That one is a dragon.',2.6);chord()[2].forEach((n,i)=>koto(st(n),.26,i*.11,0,2.6))}}
 function zooStep(dt){heat*=Math.exp(-dt*.3);for(const o of zoo){o.n+=dt;o.t-=dt;o.w-=dt;const fly=o.k==='crane'||o.k==='butterfly';
   if(fly){o.a+=Math.sin(o.n*(o.k==='crane'?.8:3)+o.s)*dt*(o.k==='crane'?.6:2.6);const v=o.k==='crane'?70:42;o.x+=Math.cos(o.a)*v*dt;o.y+=Math.sin(o.a)*v*dt;o.z=Math.min(o.z+(o.k==='crane'?36:22)*dt,170)+(o.k==='butterfly'?Math.sin(o.n*7)*.7:0);o.face=Math.cos(o.a)<0?-1:1;continue}
   if(o.k==='swan'||o.k==='boat'){if(o.z>0||o.vz>0){o.vz-=460*dt;o.z=Math.max(0,o.z+o.vz*dt);if(!o.z)o.vz=0}const v=o.k==='boat'?34:22;o.a+=Math.sin(o.n+o.s)*dt*.7;o.x+=Math.cos(o.a)*v*dt;o.y+=Math.sin(o.a)*v*dt;if(o.k==='swan'&&o.t<2){o.z+=70*dt*(2-o.t);o.vz=0}}
@@ -288,7 +288,7 @@ function turned(dh){ /* add some turning and pay out each full circle */
  spin.t+=dh;const T=Math.abs(spin.t)/TAU,half=Math.floor(T*2);spin.dir=Math.sign(spin.t)||1;
  if(half>spin.half){spin.half=half;blade.sid++}
  const n=Math.min(6,Math.floor(T));if(T>=1&&Math.floor(T)>spin.last){spin.last=Math.floor(T);spin.n=n;spin.show=1;
-  koto(hz(4+n),.42);koto(hz(6+n),.3,.06);noise(.22,900+n*500,.07+n*.012);buzz(6+n*3);
+  {const c=chord()[2];koto(st(c[(n-1)%6]),.34,0,0,2.2);koto(st(c[n%6]),.26,.09,0,2.4)}noise(.22,900+n*500,.07+n*.012);buzz(6+n*3);
   if(n===2)say('Again.',.9);else if(n===4)say('The street gets windy.',1.3);else if(n===6&&spin.last===6)say('You are the weather.',1.8)}}
 /* the other hand: follows close behind on a slash, then opens out to the far side as a spin builds */
 /* each hand draws by itself: lead is the hand that is cutting, both means the crowd ahead needs two */
@@ -619,36 +619,41 @@ function draw(){
 }
 let hk=-1,hm=-1;function hud(){if(hk!==kills){hk=kills;$('mk').textContent=kills||save.quiet?kills+' cut':''}const m=Math.round(meter*200);if(m!==hm){hm=m;$('mfill').style.transform=`scaleX(${m/200})`;$('mfill').style.background=meter<.3?'#e2603c':''}}
 
-/* ---------- sound: koto, bamboo flute and taiko in the In scale. Every cut plucks a string, the drums follow the crowd ---------- */
-let ac=null,out,nb,beat=0,nextT=0,note=0,lastP=0;const IN=[0,1,5,7,8],SC=Array.from({length:15},(_,i)=>IN[i%5]+12*(i/5|0)),MOOD=[[0,84],[-2,72],[-4,78],[3,92],[-5,70]];
-const mood=()=>MOOD[E?lvl%5:0],hz=n=>164.81*Math.pow(2,(mood()[0]+IN[((n%5)+5)%5]+12*Math.floor(n/5))/12);let strings=null,room=null,pn=5,pd=1;
-function wake(){if(!save.snd)return;try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=.85;out.connect(v).connect(ac.destination);voices();nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nextT=ac.currentTime+.1}if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
-function tone(f,d,type='triangle',v=.08,at=0,to){if(!ac||!save.snd)return;const t=ac.currentTime+at,o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a).connect(out);o.start(t);o.stop(t+d)}
-function noise(d,f,v,at=0){if(!ac||!save.snd)return;const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),a=ac.createGain();s.buffer=nb;b.type='bandpass';b.frequency.value=f;b.Q.value=.8;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(b).connect(a).connect(out);s.start(t,Math.random()*.5);s.stop(t+d)}
-/* plucked silk: a short burst of noise ringing round a loop, the way a string does */
-function voices(){const sr=ac.sampleRate;strings=[110,220,440,880].map(f=>{const N=Math.round(sr/f+.5),len=Math.floor(sr*2.4),b=ac.createBuffer(1,len,sr),d=b.getChannelData(0),k=Math.max(2,Math.round(N*.13)),q=new Float32Array(N);let l=0;for(let i=0;i<N;i++){l=l*.35+(Math.random()*2-1)*.65;q[i]=l}
-  let m=0;for(let i=0;i<N;i++)m+=q[i]/N;const damp=Math.pow(.0012,f<200?1/(f*2.6):1/(f*(f>600?1.3:1.9)));for(let i=0;i<len;i++){const j=i%N,n=(i+1)%N,v=q[j]-m;d[i]=v-(q[(j+N-k)%N]-m)*.55;q[j]=m+(v*.5+(q[n]-m)*.5)*damp}
-  let pk=0;for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(d[i]));for(let i=0;i<len;i++)d[i]*=Math.min(1,i/40)*Math.min(1,(len-i)/4000)/pk;return{b,f:sr/(N-.5)}});
- room=ac.createGain();room.gain.value=.3;const y=ac.createDelay(1),fb=ac.createGain(),lp=ac.createBiquadFilter();y.delayTime.value=.27;fb.gain.value=.34;lp.type='lowpass';lp.frequency.value=2100;room.connect(y).connect(lp).connect(out);lp.connect(fb).connect(y)}
-function koto(f,v=.3,at=0,bend=0,ring=1.7){if(!ac||!save.snd||!strings)return;let q=strings[0];for(const x of strings)if(Math.abs(Math.log(f/x.f))<Math.abs(Math.log(f/q.f)))q=x;const t=ac.currentTime+at,n=ac.createBufferSource(),a=ac.createGain(),k=f/q.f;n.buffer=q.b;n.playbackRate.setValueAtTime(k*(bend?Math.pow(2,-bend/12):1),t);if(bend)n.playbackRate.linearRampToValueAtTime(k,t+.13);
- a.gain.setValueAtTime(v,t);a.gain.setValueAtTime(v,t+ring*.55);a.gain.linearRampToValueAtTime(.0001,t+ring);n.connect(a);a.connect(out);a.connect(room);n.start(t);n.stop(t+ring+.02)}
-function flute(f,d,v,at){if(!ac||!save.snd||!strings)return;const t=ac.currentTime+at,a=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+.16);a.gain.setValueAtTime(v,t+d*.6);a.gain.linearRampToValueAtTime(.0001,t+d);lfo.frequency.value=5.1;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.012,t+d*.7);lfo.connect(lg);
- for(const[m,g2]of[[1,1],[2,.2],[3,.07]]){const o=ac.createOscillator(),x=ac.createGain();o.frequency.setValueAtTime(f*m*.945,t);o.frequency.exponentialRampToValueAtTime(f*m,t+.15);x.gain.value=g2;lg.connect(o.frequency);o.connect(x).connect(a);o.start(t);o.stop(t+d+.02)}
- const n=ac.createBufferSource(),q=ac.createBiquadFilter(),x=ac.createGain();n.buffer=nb;n.loop=true;q.type='bandpass';q.frequency.value=f*2;q.Q.value=2.2;x.gain.setValueAtTime(.9,t);x.gain.exponentialRampToValueAtTime(.16,t+.2);n.connect(q).connect(x).connect(a);n.start(t);n.stop(t+d+.02);lfo.start(t);lfo.stop(t+d+.02);a.connect(out);a.connect(room)}
-function taiko(v,at,f=92){tone(f,.5,'sine',v,at,f*.52);tone(f*1.6,.12,'triangle',v*.3,at,f*.8);noise(.05,320,v*.6,at)}
-const rim=(v,at)=>{noise(.03,2300,v,at);tone(760,.035,'triangle',v*.5,at,520)};
-const chime=(v,at)=>{for(const[f,g2]of[[2093,1],[3322,.5],[5010,.25]])tone(f,1.5,'sine',v*g2,at)};
-/* each cut steps along the strings, so a good run plays its own tune */
-function pluck(){if(!ac)return;if(ac.currentTime-lastP<(spin.n?.06:.028))return;lastP=ac.currentTime;if(rnd()<.18)pd=-pd;pn+=pd*(rnd()<.8?1:2);if(pn>13){pn=12;pd=-1}if(pn<5){pn=6;pd=1}koto(hz(pn),.3,0,0,.9);noise(.04,3600,.06)}
-const TUNE=[[[0,5],[3,6],[4,5],[8,3],[10,4],[12,3]],[[0,3],[2,2],[4,1],[6,0],[10,1],[12,2]],[[0,5],[2,7],[4,8],[7,7],[8,6],[12,5]],[[0,8],[3,9],[4,8],[6,7],[8,5],[11,6],[12,5]],[[0,4],[1,3],[4,1],[8,0],[9,1],[10,3],[12,5]],[[0,10],[2,9],[3,8],[6,8],[8,6],[10,5],[12,3]]],
- ORDER=[0,1,0,2,3,1,4,2,5,3,0,1],AIR=[[8,3.4],[6,2.8],[5,3.6],[10,2.6],[9,3],[7,3.4]];
+/* ---------- sound: a slow warm groove. Soft keys, a deep round bass, brushes, a lot of air. Nothing sharp, nothing loud ---------- */
+let ac=null,out,nb,beat=0,nextT=0,note=0,lastP=0;const IN=[0,1,5,7,8],SC=Array.from({length:15},(_,i)=>IN[i%5]+12*(i/5|0)),MOOD=[[0,70],[-2,64],[-3,67],[2,74],[-4,62]];
+const mood=()=>MOOD[E?lvl%5:0],hz=n=>164.81*Math.pow(2,(mood()[0]+IN[((n%5)+5)%5]+12*Math.floor(n/5))/12);const st=n=>164.81*Math.pow(2,(mood()[0]+n)/12);let room=null,pn=2,pd=1,lastF=0;
+function wake(){if(!save.snd)return;try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();const v=ac.createGain(),lp=ac.createBiquadFilter();v.gain.value=.8;lp.type='lowpass';lp.frequency.value=3200;lp.Q.value=.4;out.connect(lp).connect(v).connect(ac.destination);voices();nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nextT=ac.currentTime+.1}if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function tone(f,d,type='triangle',v=.08,at=0,to){if(!ac||!save.snd)return;const t=ac.currentTime+at,o=ac.createOscillator(),a=ac.createGain();o.type=type==='sawtooth'?'triangle':'sine';o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v*.55,t+Math.min(.012,d*.3));a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a).connect(out);if(room)a.connect(room);o.start(t);o.stop(t+d+.01)}
+function noise(d,f,v,at=0){if(!ac||!save.snd)return;const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),a=ac.createGain();d*=1.5;s.buffer=nb;b.type='bandpass';b.frequency.value=Math.min(f,1900);b.Q.value=.6;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v*.3,t+d*.3);a.gain.linearRampToValueAtTime(.0001,t+d);s.connect(b).connect(a).connect(out);s.start(t,Math.random()*.5);s.stop(t+d+.01)}
+/* a big soft room: the tail is noise that gets darker as it fades */
+function voices(){const sr=ac.sampleRate,len=Math.floor(sr*2.6),ir=ac.createBuffer(2,len,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<len;i++){const u=i/len;l+=((Math.random()*2-1)-l)*(.32-.27*u);d[i]=l*Math.pow(1-u,2.6)*Math.min(1,i/900)}}
+ const cv2=ac.createConvolver(),wet=ac.createGain();cv2.buffer=ir;wet.gain.value=.5;room=ac.createGain();room.gain.value=.55;room.connect(cv2).connect(wet).connect(out)}
+/* soft keys: a round tone with a little bell on the front that melts away */
+function koto(f,v=.3,at=0,bend=0,ring=2.2){if(!ac||!save.snd||!room)return;while(f>900)f/=2;const t=ac.currentTime+at,a=ac.createGain();v*=.3;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+.016);a.gain.exponentialRampToValueAtTime(v*.4,t+ring*.3);a.gain.exponentialRampToValueAtTime(.0001,t+ring);a.connect(out);a.connect(room);
+ for(const[m,g2,d]of[[1,1,ring],[2.002,.16,ring*.45],[3.99,.035,.16]]){const o=ac.createOscillator(),x=ac.createGain();o.frequency.setValueAtTime(f*m,t);x.gain.setValueAtTime(g2,t);x.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(x).connect(a);o.start(t);o.stop(t+d+.02)}}
+/* a pad that breathes in and out under everything */
+function haze(f,d,v,at){if(!ac||!save.snd||!room)return;const t=ac.currentTime+at,a=ac.createGain();a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+d*.4);a.gain.linearRampToValueAtTime(.0001,t+d);a.connect(out);a.connect(room);for(const c of[-5,4]){const o=ac.createOscillator();o.frequency.value=f;o.detune.value=c;o.connect(a);o.start(t);o.stop(t+d+.02)}}
+/* a deep bass that slides into its notes */
+function bass(f,d,v,at){if(!ac||!save.snd)return;const t=ac.currentTime+at,o=ac.createOscillator(),h=ac.createOscillator(),x=ac.createGain(),a=ac.createGain();for(const[q,m]of[[o,1],[h,2]]){q.frequency.setValueAtTime((lastF||f)*m,t);q.frequency.exponentialRampToValueAtTime(f*m,t+.11)}lastF=f;x.gain.value=.62;v*=.42;a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+.05);a.gain.setValueAtTime(v,t+d*.55);a.gain.linearRampToValueAtTime(.0001,t+d);o.connect(a);h.connect(x).connect(a);a.connect(out);o.start(t);h.start(t);o.stop(t+d+.02);h.stop(t+d+.02)}
+/* a low hum of a lead, all slide and slow shimmer */
+let hum=0;function flute(f,d,v,at){if(!ac||!save.snd||!room)return;while(f>620)f/=2;const t=ac.currentTime+at,o=ac.createOscillator(),a=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();o.frequency.setValueAtTime(hum||f*.94,t);o.frequency.exponentialRampToValueAtTime(f,t+.24);hum=f;l.frequency.value=4.6;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.008,t+d*.6);l.connect(lg).connect(o.frequency);a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+.3);a.gain.setValueAtTime(v,t+d*.5);a.gain.linearRampToValueAtTime(.0001,t+d);o.connect(a);a.connect(out);a.connect(room);o.start(t);l.start(t);o.stop(t+d+.02);l.stop(t+d+.02)}
+const heart=(v,at)=>{if(!ac||!save.snd)return;const t=ac.currentTime+at,o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(74,t);o.frequency.exponentialRampToValueAtTime(46,t+.12);a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v*.42,t+.022);a.gain.exponentialRampToValueAtTime(.0001,t+.26);o.connect(a).connect(out);o.start(t);o.stop(t+.3)};
+const chime=(v,at)=>{koto(st(24),v*6,at,0,3)};
+/* chords, in half steps above the root: bass, pad, and the notes a cut is allowed to touch */
+const CH=[[-11,[8,12,17],[5,8,12,17,20,24]],[-7,[8,12,19],[5,8,12,17,19,24]],[-14,[5,8,12],[5,8,12,17,20,24]],[-12,[7,12,17],[5,7,12,17,19,24]]];
+const chord=()=>CH[(beat>>4)%4];
+/* a cut is a fingertip on the keys, always inside the chord that is playing */
+function pluck(){if(!ac||!save.snd)return;if(ac.currentTime-lastP<(spin.n?.17:.1))return;lastP=ac.currentTime;const c=chord()[2];if(rnd()<.2)pd=-pd;pn+=pd;if(pn>5){pn=4;pd=-1}if(pn<0){pn=1;pd=1}koto(st(c[pn]),.22,0,0,1.5)}
+const TUNE=[[[3,17],[6,19],[10,12]],[[2,12],[7,8]],[[4,17],[7,20],[10,17],[13,12]],[[3,19],[8,17],[11,12]],[],[[6,24],[9,20],[12,17]],[[2,8],[5,12]],[[4,12],[8,7]]],AIR=[[17,3],[12,2.6],[20,3],[19,2.8]];
 function measure(b,at,h){ /* one sixteenth: b counts up, h is the size of the crowd */
- const s=b%16,bar=b>>4,calm=h<5,big=!!boss,t=TUNE[ORDER[bar%12]];
- for(const[q,n]of t)if(q===s&&(!calm||bar%2===0||q<8)){koto(hz(n),calm?.34:.4,at,q&&((q*7+bar)%5===0)?1:0,2);if(!calm&&(s===0||s===8))koto(hz(n+5),.16,at+.012)}
- if(calm){if(s===0&&bar%2)flute(hz(AIR[(bar>>1)%6][0]),AIR[(bar>>1)%6][1],.085,at);if(s===8&&bar%4===3)chime(.018,at);if(s===0&&bar%2===0)taiko(.26,at,84);if(s===0)koto(hz(-5),.3,at,0,2.3)}
- else{if([0,3,6,8,11,14].includes(s))koto(hz([-5,-2,-5,-1,-2,-4][[0,3,6,8,11,14].indexOf(s)]),.26,at,0,.8);if([0,6,10].includes(s))taiko(s?.34:.5,at,s?98:86);if(s===4||s===12)rim(.13,at);if(h>14&&(s===13||s===15))taiko(.2,at,132);if(h>22&&s%2===0)rim(s%4?.035:.06,at);if(h>34&&bar%2&&s>11)taiko(.18+.05*(s-12),at,120);if(s===0&&bar%4===2)flute(hz(AIR[(bar>>2)%6][0]+5),1.9,.05,at)}
- if(big){if(s%8===0)taiko(.5,at,70);if(s===0&&bar%2===0)flute(hz(1),2.6,.07,at)}}
-function music(){if(!ac||!save.snd||mode!=='play'||menu)return;if(nextT<ac.currentTime-.3)nextT=ac.currentTime+.05;while(nextT<ac.currentTime+.18){measure(beat,nextT-ac.currentTime,foes.length);const s=beat;beat++;nextT+=60/mood()[1]/4*(s&1?.92:1.08)}}
+ const s=b%16,bar=b>>4,c=CH[bar%4],L=60/mood()[1],late2=at+.018;
+ if(s===0){for(const n of c[1])haze(st(n),L*4.5,.024,at);bass(st(c[0]),L*1.35,.17,at)}
+ if(s===7)bass(st(c[0]+12),L*.45,.07,at);if(s===10)bass(st(c[0]),L*1.1,.13,at);if(s===15&&h>8)bass(st(CH[(bar+1)%4][0]+(bar%2?1:-1)),L*.22,.08,at);
+ for(const[q,n]of TUNE[bar%8])if(q===s)koto(st(n),.4,late2,0,2.8);
+ if(s===2||(h>12&&s===9))for(const n of c[1])koto(st(n),.12,at+.012*(n%5),0,1.4);
+ if(s===4&&bar%4===(bar>>3)%2*2+1)flute(st(AIR[bar%4][0]),AIR[bar%4][1],.036,at);
+ if(s===0||s===10)heart(h>4?.2:.13,at);if(s===4||s===12)noise(.14,1700,.1,late2);if(h>6&&s%2===0)noise(.035,1900,s%4?.05:.026,at);if(h>26&&s===14)heart(.09,at)}
+function music(){if(!ac||!save.snd||mode!=='play'||menu)return;if(nextT<ac.currentTime-.3)nextT=ac.currentTime+.05;while(nextT<ac.currentTime+.18){measure(beat,nextT-ac.currentTime,foes.length);const s=beat;beat++;nextT+=60/mood()[1]/4*(s&1?.86:1.14)}}
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 
 /* ---------- cards and menu ---------- */
@@ -662,7 +667,7 @@ title.addEventListener('pointerdown',e=>{const[x,y]=pos(e);ts0=[x,y];try{title.s
 title.addEventListener('pointerup',e=>{if(!Array.isArray(ts0))return;const[x,y]=pos(e);openTitle(ts0[0],ts0[1],x,y)});
 addEventListener('keydown',e=>{if(mode==='title'&&(e.key==='Enter'||e.key===' '))openTitle(0,0,0,0)});
 function finish(ok){if(mode!=='play')return;mode='end';joy.id=slashId=null;blade.down=false;$('say').style.opacity=0;let gift='';
- if(ok){save.done=Math.max(save.done,lvl+1);if(E.win&&!save.own.includes(E.win)){save.own.push(E.win);save.w=E.win;gift=' You were given the '+WPN[E.win].n.toLowerCase()+'.'}for(let i=0;i<9;i++)koto(hz(12-i),.32,i*.075);koto(hz(0),.45,.75);koto(hz(5),.4,.75);chime(.035,.8)}else{for(let i=0;i<40;i++)bit(P.x,P.y,30,HP[i%3],1.3);taiko(.6,0,80);koto(hz(1),.4,.25,1);koto(hz(0),.45,.7);flute(hz(5),2.2,.07,.8)}
+ if(ok){save.done=Math.max(save.done,lvl+1);if(E.win&&!save.own.includes(E.win)){save.own.push(E.win);save.w=E.win;gift=' You were given the '+WPN[E.win].n.toLowerCase()+'.'}[5,8,12,17,19,24].forEach((n,i)=>koto(st(n),.34,i*.13,0,3.4));bass(st(-7),2.6,.16,0)}else{for(let i=0;i<40;i++)bit(P.x,P.y,30,HP[i%3],1.3);[17,12,8,5].forEach((n,i)=>koto(st(n),.34,i*.24,0,3));bass(st(-14),2.8,.15,.3)}
  const q=save.quiet,ei=lvl%ERR.length;if(!q)save.best=Math.max(save.best,kills);else if(ok)save.least[ei]=Math.min(save.least[ei]??1e9,kills);store();$('eh').textContent=ok?'Delivered to '+E.to:'You folded';$('ep').textContent=ok?(meter>.3?E.good:E.bad)+gift:P.by==='boss'?'The doorman got you. Step out of the red fan, then cut him while his sword is stuck in the ground.':'It took a great many of them. They are already pretending to be bushes again.';$('es').textContent='Paper cut: '+kills+'. '+(q?(save.least[ei]===undefined?'':'Fewest here: '+save.least[ei]+'.')+(ok&&!kills?' Nobody was cut. The shrubs will talk about this for years.':''):'Most ever: '+save.best+'.');
  $('next').textContent=ok?'Next errand':'Get back up';$('again').style.visibility=ok?'visible':'hidden';setTimeout(()=>{$('end').classList.add('on')},ok?500:900);lists()}
 let fin=0;$('next').onclick=()=>{wake();start($('again').style.visibility==='hidden'?lvl:lvl+1)};$('again').onclick=()=>{wake();start(lvl)};
